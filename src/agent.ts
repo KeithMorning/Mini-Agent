@@ -1,11 +1,14 @@
-import { MathEvaluator } from "./evaluator";
+import { MathEvaluator, type Evaluator } from "./evaluator";
 import type { Tool, Model, AgentState, Observation, ToolSchema } from "./types";
 
 export class Agent {
 	private tools: Map<string, Tool>;
-	private evaluator = new MathEvaluator(20);
 
-	constructor(private model: Model, tools: Tool[]) {
+	constructor(
+			private model: Model,
+			tools: Tool[],
+			private evaluator:Evaluator,
+		) {
 		this.tools = new Map(tools.map(tool => [tool.name, tool]));
 	}
 

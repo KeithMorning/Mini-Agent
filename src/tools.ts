@@ -129,7 +129,7 @@ export const readFileTool: Tool = {
 				output: {
 					path: input.path,
 					content,
-					lineCount: content.split(/\r?\n/).length
+					lineCount: content === ""? 0 : content.split(/\r?\n/).length -(content.endsWith("\n") ? 1 : 0)
 				}
 			};
 		} catch (error) {

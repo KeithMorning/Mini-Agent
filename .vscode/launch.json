@@ -4,8 +4,8 @@
     {
       "type": "bun",
       "request": "launch",
-      "name": "Bun: 运行当前文件",
-      "program": "${file}",
+      "name": "Bun: 调试 index.ts",
+      "program": "${workspaceFolder}/index.ts",
       "cwd": "${workspaceFolder}",
       "stopOnEntry": false,
       "watchMode": false
@@ -13,8 +13,17 @@
     {
       "type": "bun",
       "request": "launch",
-      "name": "Bun: 运行 index.ts",
-      "program": "${workspaceFolder}/index.ts",
+      "name": "Bun: 调试 smoke-test.ts",
+      "program": "${workspaceFolder}/src/smoke-test.ts",
+      "cwd": "${workspaceFolder}",
+      "stopOnEntry": false,
+      "watchMode": false
+    },
+    {
+      "type": "bun",
+      "request": "launch",
+      "name": "Bun: 调试当前文件",
+      "program": "${file}",
       "cwd": "${workspaceFolder}",
       "stopOnEntry": false,
       "watchMode": false
@@ -32,10 +41,15 @@
       "type": "bun",
       "request": "launch",
       "name": "Bun: 测试当前文件",
-      "runtime": "bun",
       "runtimeArgs": ["test", "${file}"],
       "program": "",
       "cwd": "${workspaceFolder}"
+    },
+    {
+      "type": "bun",
+      "request": "attach",
+      "name": "Bun: Attach 调试 (localhost:6499)",
+      "url": "ws://localhost:6499/"
     }
   ]
 }

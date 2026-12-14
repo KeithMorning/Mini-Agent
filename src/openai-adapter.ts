@@ -1,4 +1,4 @@
-import type { AgentState, AssistantMessage, ConversationMessage, Decision, Model, ToolCall, ToolSchema } from "./types";
+import type { Action, AgentState, AssistantMessage, ConversationMessage, Decision, Model, ToolCall, ToolSchema } from "./types";
 
 function encodeMessage(message: ConversationMessage){
 	switch(message.role){
@@ -27,6 +27,35 @@ function encodeMessage(message: ConversationMessage){
 
 
 
+
+function parseFinalJson(text: string): unknown {
+	const trimmed = text.trim();
+	try {
+		return JSON.parse(trimmed);
+	} catch {
+		// 兼容模型用 ```json ... ``` 或前后附带说明文字的情况
+		const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+		if (fenced?.[1]) {
+			try {
+				return JSON.parse(fenced[1].trim());
+			} catch {
+				// 继续尝试截取最外层花括号
+			}
+		}
+
+		const start = trimmed.indexOf("{");
+		const end = trimmed.lastIndexOf("}");
+		if (start !== -1 && end > start) {
+			try {
+				return JSON.parse(trimmed.slice(start, end + 1));
+			} catch {
+				// 交由下方统一抛错
+			}
+		}
+
+		throw new Error(`Failed to parse final JSON response: ${trimmed.slice(0, 200)}`);
+	}
+}
 
 export class OpenAICompatibleAdapter implements Model{
 	constructor(
@@ -120,46 +149,53 @@ export class OpenAICompatibleAdapter implements Model{
   	      throw new Error("Invalid model response");
 		}
 		const calls = raw.tool_calls ?? [];
-		// V0.0 暂时只支持单工具调用
-		if (calls.length > 1) {
-			throw new Error("Multiple tool calls are not supported yet");
-		}
 
-		// 情况一：模型请求执行工具
-		if (calls.length === 1) {
+		// 情况一：模型请求执行工具（支持单次或多次并行工具调用）
+		if (calls.length > 0) {
+			const toolCalls: ToolCall[] = [];
+			const actions: Action[] = [];
 
-			const call = calls[0];
+			for (const call of calls) {
+				if (
+					!call ||
+					call.type !== "function" ||
+					typeof call.id !== "string" ||
+					typeof call.function?.name !== "string" ||
+					typeof call.function?.arguments !== "string"
+				) {
+					throw new Error("Invalid tool call");
+				}
 
-			if (
-				!call ||
-				call.type !== "function" ||
-				typeof call.id !== "string" ||
-				typeof call.function?.name !== "string" ||
-				typeof call.function?.arguments !== "string"
-			) {
-				throw new Error("Invalid tool call");
+				let input: unknown;
+				try {
+					input = JSON.parse(call.function.arguments);
+				} catch {
+					throw new Error(`Invalid tool arguments JSON for ${call.function.name}`);
+				}
+
+				toolCalls.push({
+					id: call.id,
+					name: call.function.name,
+					arguments: call.function.arguments,
+				});
+
+				actions.push({
+					callId: call.id,
+					tool: call.function.name,
+					input,
+				});
 			}
-
-			const toolCall: ToolCall = {
-				id: call.id,
-				name: call.function.name,
-				arguments: call.function.arguments,
-			};
 
 			const message: AssistantMessage = {
 				role: "assistant",
 				content: raw.content ?? null,
-				toolCalls: [toolCall],
+				toolCalls,
 			};
 			return {
-            	type: "action",
-				action: {
-					callId: toolCall.id,
-					tool: toolCall.name,
-					input: JSON.parse(toolCall.arguments),
-				},
+				type: "action",
+				actions,
 				message,
-        	};
+			};
 		}
 
 		    // 情况二：模型提交最终结果
@@ -167,7 +203,7 @@ export class OpenAICompatibleAdapter implements Model{
 			throw new Error("Missing final response");
 		}
 
-		const output: unknown = JSON.parse(raw.content);
+		const output: unknown = parseFinalJson(raw.content);
 
 		if (
 			typeof output !== "object" ||

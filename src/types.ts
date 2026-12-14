@@ -62,7 +62,7 @@ export interface AgentState {
 */
 
 export type Decision =
- | {type:"action",action:Action,message:AssistantMessage}
+ | {type:"action",actions:Action[],message:AssistantMessage}
  | {type:"finish",output:{answer:string,result:unknown},message:AssistantMessage};
 
 /**

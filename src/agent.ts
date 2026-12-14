@@ -65,19 +65,20 @@ export class Agent {
 				continue
 			}
 
-			//3 查找工具
-			const { action } = decision;
-			const tool = this.tools.get(action.tool);
-			let observation: Observation;
+			//3 查找并执行工具（支持单轮多个工具调用）
+			for (const action of decision.actions) {
+				const tool = this.tools.get(action.tool);
+				let observation: Observation;
 
-			try {
-				observation = tool ? await tool.execute(action.input) : { success: false, output: "Unknown tools" }
-			} catch (error) {
-				observation = { success: false, output: String(error) }
+				try {
+					observation = tool ? await tool.execute(action.input) : { success: false, output: "Unknown tools" }
+				} catch (error) {
+					observation = { success: false, output: String(error) }
+				}
+
+				state.executeHistory.push({ type: "tool_result", action: action, observation: observation })
+				state.conversation.push({role:"tool",toolCallId:action.callId,content:JSON.stringify(observation)})
 			}
-
-			state.executeHistory.push({ type: "tool_result", action: action, observation: observation })
-			state.conversation.push({role:"tool",toolCallId:action.callId,content:JSON.stringify(observation)})
 		}
 
 		return { status: "budget_exhausted" as const, state }

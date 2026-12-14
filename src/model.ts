@@ -5,11 +5,11 @@ export class MockModel implements Model {
 		if (state.executeHistory.length === 0) {
 			return {
 				type: "action",
-				action: {
+				actions: [{
 					callId: "xxx",
 					tool: "calculate",
 					input: { a: 10, b: 290 }
-				},
+				}],
 				message: {
 					role: "assistant",
 					content: JSON.stringify(""),

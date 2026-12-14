@@ -1,4 +1,4 @@
-import { calculate, TestTool,readFileTool, list_directory, search_files } from "./src/tools";
+import { calculate, TestTool,readFileTool, list_directory, search_files, edit_file, write_file } from "./src/tools";
 import { Agent } from "./src/agent";
 
 import { OpenAICompatibleAdapter } from "./src/openai-adapter";
@@ -21,25 +21,23 @@ const model = new OpenAICompatibleAdapter(
 
 const agent = new Agent(
 	model,
-	[calculate,TestTool,readFileTool,list_directory,search_files],
+	[calculate,TestTool,readFileTool,list_directory,search_files,edit_file,write_file],
 	new FileReadEvaluator("src/agent.ts")
 )
 
 const result = await agent.run(`
-在项目源码中搜索 model.decide。
+    完成以下编程任务：
 
-    根据实际搜索结果定位相关源代码文件，
-    读取该文件并分析以下问题：
+    1. 创建 agent-demo.ts，文件内容为：
 
-    1. 模型如何生成 Decision？
-    2. Decision 如何转换为实际工具执行？
-    3. Observation 如何反馈给模型？
-    4. 整个执行过程是否存在安全风险？
+       export const message = "Hello, World!";
 
-    必须使用实际搜索和文件读取结果作为依据。
+    2. 使用局部文本编辑工具，将 Hello, World!
+       修改为 Hello, Agent!。
 
-    answer 返回完整分析报告。
+    3. 重新读取文件，确认修改结果。
 
-    result 返回实际读取文件的 path 和 lineCount。
+    answer 返回任务执行报告。
+    result 返回文件路径和最终文件内容。
 	`,10);
 console.log(JSON.stringify(result,null,2))

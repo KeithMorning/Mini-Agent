@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import type { Observation, Tool } from "./types";
-import { readFile, lstat } from "node:fs/promises";
+import { readFile, lstat, writeFile } from "node:fs/promises";
 
 
 export const calculate: Tool = {
@@ -56,7 +56,8 @@ export const TestTool: Tool = {
 
 const READABLE_FILES = [
     "src/agent.ts",
-    "src/types.ts"
+    "src/types.ts",
+	 "agent-demo.ts"
 ] as const;
 
 const MAX_SEARCH_RESULTS = 50;
@@ -295,6 +296,10 @@ export const search_files: Tool = {
         // 3. Read and search files
 		for (const filePath of READABLE_FILES) {
 
+			if (!filePath.startsWith("src/")) {
+        		continue;
+    		}
+
             // 复用已有的 read_file 工具
             const observation = await readFileTool.execute({
                 path: filePath
@@ -363,5 +368,224 @@ export const search_files: Tool = {
         // 4. Return matching lines
 
         throw new Error("Not implemented");
+    }
+};
+
+const WRITABLE_PATH = "agent-demo.ts";
+
+const WRITABLE_FILE = new URL(
+    "../agent-demo.ts",
+    import.meta.url
+);
+
+
+
+export const write_file: Tool = {
+    name: "write_file",
+
+    description:
+        "Create a new file named agent-demo.ts. " +
+        "Does not overwrite existing files.",
+
+    parameters: {
+        type: "object",
+        properties: {
+            path: {
+                type: "string",
+                enum: ["agent-demo.ts"]
+            },
+            content: {
+                type: "string",
+                description: "Complete file content"
+            }
+        },
+        required: ["path", "content"],
+        additionalProperties: false
+    },
+
+    async execute(input: unknown): Promise<Observation> {
+
+        // 1. 参数验证
+        if (
+            typeof input !== "object" ||
+            input === null ||
+            !("path" in input) ||
+            typeof input.path !== "string" ||
+            !("content" in input) ||
+            typeof input.content !== "string"
+        ) {
+            return {
+                success: false,
+                output: "Invalid write parameters"
+            };
+        }
+
+        // 2. 权限验证
+        if (input.path !== WRITABLE_PATH) {
+            return {
+                success: false,
+                output: "Write access is not permitted"
+            };
+        }
+
+        // 3. 执行写入
+        try {
+            await writeFile(
+                WRITABLE_FILE,
+                input.content,
+                {
+                    encoding: "utf8",
+                    flag: "wx"
+                }
+            );
+
+            return {
+                success: true,
+                output: {
+                    path: input.path,
+                    bytesWritten: Buffer.byteLength(
+                        input.content, "utf8"
+                    )
+                }
+            };
+
+        } catch (error) {
+            return {
+                success: false,
+                output: String(error)
+            };
+        }
+    }
+};
+
+
+
+export const edit_file: Tool = {
+    name: "edit_file",
+
+    description:
+        "Edit agent-demo.ts by replacing an exact text match. " +
+        "The old text must occur exactly once.",
+
+    parameters: {
+        type: "object",
+        properties: {
+            path: {
+                type: "string",
+                enum: ["agent-demo.ts"]
+            },
+            oldText: {
+                type: "string",
+                description: "Exact existing text"
+            },
+            newText: {
+                type: "string",
+                description: "Replacement text"
+            }
+        },
+        required: ["path", "oldText", "newText"],
+        additionalProperties: false
+    },
+
+    async execute(input: unknown): Promise<Observation> {
+
+        // 1. 参数验证
+        if (
+            typeof input !== "object" ||
+            input === null ||
+            !("path" in input) ||
+            typeof input.path !== "string" ||
+            !("oldText" in input) ||
+            typeof input.oldText !== "string" ||
+            input.oldText.length === 0 ||
+            !("newText" in input) ||
+            typeof input.newText !== "string"
+        ) {
+            return {
+                success: false,
+                output: "Invalid edit parameters"
+            };
+        }
+
+        // 2. 权限验证
+        if (input.path !== WRITABLE_PATH) {
+            return {
+                success: false,
+                output: "Edit access is not permitted"
+            };
+        }
+
+        const { path, oldText, newText } = input;
+
+        try {
+            const info = await lstat(WRITABLE_FILE);
+
+            if (
+                !info.isFile() ||
+                info.isSymbolicLink() ||
+                info.nlink !== 1
+            ) {
+                return {
+                    success: false,
+                    output: "Invalid target file"
+                };
+            }
+
+            // 3. 读取当前文件
+            const content = await readFile(
+                WRITABLE_FILE,
+                "utf8"
+            );
+
+            // 4. 定位原始内容
+            const index = content.indexOf(oldText);
+
+            if (index === -1) {
+                return {
+                    success: false,
+                    output: "Original text not found"
+                };
+            }
+
+            // 5. 拒绝有歧义的修改
+            if (
+                content.indexOf(oldText, index + 1) !== -1
+            ) {
+                return {
+                    success: false,
+                    output: "Multiple matches found. " +
+                            "Provide more specific oldText."
+                };
+            }
+
+            // 6. 生成修改后的内容
+            const updated =
+                content.slice(0, index) +
+                newText +
+                content.slice(index + oldText.length);
+
+            // 7. 写回文件
+            await writeFile(
+                WRITABLE_FILE,
+                updated,
+                "utf8"
+            );
+
+            return {
+                success: true,
+                output: {
+                    path,
+                    oldText,
+                    newText,
+                    replacements: 1
+                }
+            };
+
+        } catch (error) {
+            return {
+                success: false,
+                output: String(error)
+            };
+        }
     }
 };

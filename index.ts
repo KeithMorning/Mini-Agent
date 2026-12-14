@@ -2,7 +2,7 @@ import { calculate, TestTool,readFileTool, list_directory, search_files, edit_fi
 import { Agent } from "./src/agent";
 
 import { OpenAICompatibleAdapter } from "./src/openai-adapter";
-import { FileReadEvaluator } from "./src/evaluator";
+import { FileReadEvaluator,FileWriteEvaluator } from "./src/evaluator";
 
 
 const baseURL = process.env.MODEL_BASE_URL;
@@ -19,10 +19,13 @@ const model = new OpenAICompatibleAdapter(
     modelName,
 );
 
+const expectedContent =
+    'export const message = "Hello, Agent!";';
+
 const agent = new Agent(
 	model,
 	[calculate,TestTool,readFileTool,list_directory,search_files,edit_file,write_file],
-	new FileReadEvaluator("src/agent.ts")
+	new FileWriteEvaluator(expectedContent)
 )
 
 const result = await agent.run(`
